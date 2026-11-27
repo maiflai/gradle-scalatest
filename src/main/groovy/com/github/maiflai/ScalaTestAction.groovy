@@ -32,16 +32,18 @@ class ScalaTestAction implements Action<Test> {
     private List<String> suites
     private List<String> reporters 
     private PatternSet tags
+    private List<Float> spanScaleFactor
     private ExecOperations execOperations
     private ConsoleOutput consoleOutput
 
-    ScalaTestAction(ExecOperations execOperations, Test test, Map<String, ?> config, List<String> suites, PatternSet tags, List<String> reporters) {
+    ScalaTestAction(ExecOperations execOperations, Test test, Map<String, ?> config, List<String> suites, PatternSet tags, List<String> reporters, List<Float> spanScaleFactor) {
         this.execOperations = execOperations
         this.consoleOutput = test.getProject().getGradle().getStartParameter().getConsoleOutput()
         this.config = config
         this.suites = suites
         this.tags = tags
         this.reporters = reporters
+        this.spanScaleFactor = spanScaleFactor
     }
 
     @Override
@@ -205,8 +207,7 @@ class ScalaTestAction implements Action<Test> {
             args.add('-C')
             args.add(it)
         }
-        def spanScaleFactor = t.extensions.findByName(SPAN_SCALE_FACTOR) as List<Float>
-        spanScaleFactor?.toSet()?.each {
+        spanScaleFactor.toSet()?.each {
             args.add('-F')
             args.add(it.toString())
         }

@@ -90,7 +90,7 @@ class ScalaTestPlugin implements Plugin<Project> {
         //noinspection GroovyAssignabilityCheck
         test.actions = [
                 new JacocoTestAction(test.extensions.findByName('jacoco')),
-                new ScalaTestAction(execOperations, test, config, suites, tags, reporters)
+                new ScalaTestAction(execOperations, test, config, suites, tags, reporters, spanScaleFactor)
         ]
     }
 
