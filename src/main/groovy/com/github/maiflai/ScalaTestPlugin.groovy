@@ -1,6 +1,8 @@
 package com.github.maiflai
 
 import org.gradle.api.Plugin
+import org.gradle.api.provider.Provider
+import org.gradle.api.provider.ProviderFactory
 import org.gradle.api.Project
 import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.plugins.scala.ScalaPlugin
@@ -8,6 +10,9 @@ import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.gradle.api.tasks.util.PatternSet
+import org.gradle.process.ExecOperations
+
+import javax.inject.Inject
 
 /**
  * Applies the Java & Scala Plugins
@@ -20,49 +25,51 @@ class ScalaTestPlugin implements Plugin<Project> {
         replaceAll, replaceOne, append
     }
 
+    private ExecOperations execOperations
+    private Provider<Mode> mode 
+
+    @Inject
+    ScalaTestPlugin(ExecOperations execOperations, ProviderFactory providers) {
+        this.execOperations = execOperations
+        this.mode = providers.gradleProperty(MODE).map { it -> Mode.valueOf(it) }.orElse(Mode.replaceAll)
+    }
+
     @Override
     void apply(Project t) {
         if (!t.plugins.hasPlugin(ScalaTestPlugin)) {
             t.plugins.apply(JavaPlugin)
             t.plugins.apply(ScalaPlugin)
-            switch (getMode(t)) {
+            switch (mode.get()) {
                 case Mode.replaceAll:
-                    t.tasks.withType(Test) { configure(it) }
+                    t.tasks.withType(Test).tap { configureEach { configure(it) } }
                     break
                 case Mode.replaceOne:
-                    t.tasks.withType(Test) {
-                        if (it.name == JavaPlugin.TEST_TASK_NAME) {
-                            configure(it)
+                    t.tasks.withType(Test).tap {
+                        configureEach {
+                            if (it.name == JavaPlugin.TEST_TASK_NAME) {
+                                configure(it)
+                            }
                         }
                     }
                     break
                 case Mode.append:
-                    configure(t.tasks.create(
-                            name: 'scalatest', type: Test, group: 'verification',
-                            description: 'Run scalatest unit tests',
-                            dependsOn: t.tasks.testClasses) as Test)
+                    t.tasks.register('scalatest', Test) {
+                        group = 'verification'
+                        description = 'Run scalatest unit tests'
+                        testClassesDirs = t.testing.suites.test.sources.output.classesDirs
+                        classpath = t.testing.suites.test.sources.runtimeClasspath
+                        configure(it)
+                    }
                     break
             }
         }
     }
 
-    private static Mode getMode(Project t) {
-        if (!t.hasProperty(MODE)) {
-            return Mode.replaceAll
-        } else {
-            return Mode.valueOf(t.properties[MODE].toString())
-        }
-    }
-
-    static void configure(Test test) {
+    void configure(Test test) {
         test.maxParallelForks = Runtime.runtime.availableProcessors()
-        //noinspection GroovyAssignabilityCheck
-        test.actions = [
-                new JacocoTestAction(),
-                new ScalaTestAction()
-        ]
         test.testLogging.exceptionFormat = TestExceptionFormat.SHORT
-        test.extensions.add(ScalaTestAction.TAGS, new PatternSet())
+        PatternSet tags = new PatternSet()
+        test.extensions.add(ScalaTestAction.TAGS, tags)
         List<String> suites = []
         test.extensions.add(ScalaTestAction.SUITES, suites)
         test.extensions.add("suite", { String name -> suites.add(name) })
@@ -80,6 +87,11 @@ class ScalaTestPlugin implements Plugin<Project> {
         test.extensions.add("spanScaleFactor", { Float factor -> spanScaleFactor.add(factor) })
 
         test.testLogging.events = TestLogEvent.values() as Set
+        //noinspection GroovyAssignabilityCheck
+        test.actions = [
+                new JacocoTestAction(test.extensions.findByName('jacoco')),
+                new ScalaTestAction(execOperations, test, config, suites, tags, reporters)
+        ]
     }
 
 }

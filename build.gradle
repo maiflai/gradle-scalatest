@@ -1,11 +1,11 @@
 buildscript {
     repositories {
         maven {
-            url "https://plugins.gradle.org/m2/"
+            url = "https://plugins.gradle.org/m2/"
         }
     }
     dependencies {
-        classpath "com.gradle.publish:plugin-publish-plugin:0.15.0"
+        classpath "com.gradle.publish:plugin-publish-plugin:1.3.1"
     }
 }
 
@@ -21,7 +21,12 @@ ext {
     sourceUrl = 'https://github.com/maiflai/gradle-scalatest.git'
 }
 
-targetCompatibility = '1.8'
+java {
+    toolchain {
+        // "Executing Gradle on JVM versions 16 and lower has been deprecated"
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
 
 repositories {
     mavenCentral()
@@ -30,17 +35,13 @@ repositories {
 dependencies {
     implementation gradleApi()
     implementation localGroovy()
-    testImplementation 'junit:junit:4.12'
+    testImplementation 'junit:junit:4.13.1'
 }
 
-task groovydocJar(type: Jar, dependsOn: groovydoc) {
-    from "$buildDir/docs/groovydoc"
+tasks.register('groovydocJar', Jar) {
+    dependsOn groovydoc
+    from "${getLayout().getBuildDirectory()}/docs/groovydoc"
     archiveClassifier = 'groovydoc'
-}
-
-task sourcesJar(type: Jar) {
-    from sourceSets.main.allSource
-    archiveClassifier = 'sources'
 }
 
 test.dependsOn(jar)
@@ -49,11 +50,15 @@ test {
     testLogging.showStandardStreams = System.env.CI == 'true'
 }
 
+tasks.withType(Test).configureEach {
+    it.jvmArgs('--add-opens=java.base/java.lang=ALL-UNNAMED')
+}
+
 if (project.version == 'unspecified') {
     version = '0.1-SNAPSHOT'
 }
 
-task showVersion() { doLast { println(project.version) } }
+tasks.register('showVersion') { doLast { println(project.version) } }
 
 
 
@@ -65,16 +70,18 @@ def propOrDefault(String property) {
     }
 }
 
-pluginBundle {
+gradlePlugin {
     website = project.websiteUrl
     vcsUrl = project.sourceUrl
     description = project.description
-    tags = ['testing', 'scala', 'scalatest']
 
     plugins {
         scalatestPlugin {
             id = 'com.github.maiflai.scalatest'
+            implementationClass = 'com.github.maiflai.ScalaTestPlugin'
             displayName = 'Gradle ScalaTest plugin'
+            description = project.description
+            tags = ['testing', 'scala', 'scalatest']
         }
     }
 }
@@ -115,7 +122,6 @@ publishing {
             }
             from components.java
             artifact groovydocJar
-            artifact sourcesJar
         }
     }
 }
@@ -123,3 +129,4 @@ publishing {
 signing {
     sign publishing.publications.mavenJava
 }
+project.tasks.publishMavenJavaPublicationToMavenRepository.inputs.files(project.tasks.signMavenJavaPublication)

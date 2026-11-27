@@ -14,7 +14,7 @@ order to create the HTML report.
 ```groovy
 dependencies {
   testCompile 'org.scalatest:scalatest_2.13:3.2.0'
-  testRuntime 'com.vladsch.flexmark:flexmark-all:0.35.10'
+  testRuntimeOnly 'com.vladsch.flexmark:flexmark-all:0.62.2'
   // note that older versions of scalatest have a testRuntime dependency on pegdown to produce HTML reports.
 }
 ```
@@ -27,6 +27,8 @@ The table below indicates the minimum required version.
 
 |Gradle|gradle-scalatest|scalatest|
 |------|----------------|---------|
+|8.12  |0.33            |2.0      |
+|8.0   |0.32            |2.0      |
 |7.0   |0.31            |2.0      |
 |6.5.1 |0.25            |2.0      |
 |5.3   |0.25            |2.0      |

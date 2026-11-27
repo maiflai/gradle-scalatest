@@ -1,6 +1,5 @@
 package com.github.maiflai
 
-import groovy.transform.Immutable
 import org.gradle.api.Action
 import org.gradle.api.GradleException
 import org.gradle.api.logging.configuration.ConsoleOutput
@@ -10,8 +9,8 @@ import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.gradle.api.tasks.util.PatternSet
 import org.gradle.internal.UncheckedException
-import org.gradle.process.internal.DefaultExecActionFactory
-import org.gradle.process.internal.JavaExecAction
+import org.gradle.process.ExecOperations
+import org.gradle.process.JavaExecSpec
 
 import java.util.regex.Pattern
 
@@ -21,7 +20,6 @@ import java.util.regex.Pattern
  * <p>Classpath, JVM Args and System Properties are propagated.</p>
  * <p>Tests are launched against the testClassesDir.</p>
  */
-@Immutable
 class ScalaTestAction implements Action<Test> {
 
     static String TAGS = 'tags'
@@ -30,9 +28,25 @@ class ScalaTestAction implements Action<Test> {
     static String REPORTERS = '_reporters'
     static String SPAN_SCALE_FACTOR = '_spanScaleFactor'
 
+    private Map<String, ?> config
+    private List<String> suites
+    private List<String> reporters 
+    private PatternSet tags
+    private ExecOperations execOperations
+    private ConsoleOutput consoleOutput
+
+    ScalaTestAction(ExecOperations execOperations, Test test, Map<String, ?> config, List<String> suites, PatternSet tags, List<String> reporters) {
+        this.execOperations = execOperations
+        this.consoleOutput = test.getProject().getGradle().getStartParameter().getConsoleOutput()
+        this.config = config
+        this.suites = suites
+        this.tags = tags
+        this.reporters = reporters
+    }
+
     @Override
     void execute(Test t) {
-        def result = makeAction(t).execute()
+        def result = execOperations.javaexec(makeAction(t))
         if (result.exitValue != 0) {
             handleTestFailures(t)
         }
@@ -65,15 +79,15 @@ class ScalaTestAction implements Action<Test> {
     }
 
 
-    static JavaExecAction makeAction(Test t) {
-        JavaExecAction javaExecHandleBuilder = DefaultExecActionFactory.root(t.project.gradle.gradleUserHomeDir).newJavaExecAction()
-        t.copyTo(javaExecHandleBuilder)
-        javaExecHandleBuilder.getMainClass().set('org.scalatest.tools.Runner')
-        javaExecHandleBuilder.setClasspath(t.getClasspath())
-        javaExecHandleBuilder.setJvmArgs(t.getAllJvmArgs())
-        javaExecHandleBuilder.setArgs(getArgs(t))
-        javaExecHandleBuilder.setIgnoreExitValue(true)
-        return javaExecHandleBuilder
+    Action<? extends JavaExecSpec> makeAction(Test t) {
+        return { JavaExecSpec javaExecHandleBuilder ->
+            t.copyTo(javaExecHandleBuilder)
+            javaExecHandleBuilder.getMainClass().set('org.scalatest.tools.Runner')
+            javaExecHandleBuilder.setClasspath(t.getClasspath())
+            javaExecHandleBuilder.setJvmArgs(t.getAllJvmArgs())
+            javaExecHandleBuilder.setArgs(getArgs(t))
+            javaExecHandleBuilder.setIgnoreExitValue(true)
+        }
     }
 
     static Set<TestLogEvent> other(Set<TestLogEvent> required) {
@@ -101,8 +115,8 @@ class ScalaTestAction implements Action<Test> {
         other(t.testLogging.events).collect { drop(it, t.testLogging.displayGranularity) }.join('')
     }
 
-    static String color(Test t) {
-        if (t.getProject().getGradle().getStartParameter().getConsoleOutput() == ConsoleOutput.Plain) {
+    private String color() {
+        if (consoleOutput == ConsoleOutput.Plain) {
             'W'
         } else {
             ''
@@ -123,13 +137,13 @@ class ScalaTestAction implements Action<Test> {
 
     static String durations = 'D'
 
-    static String reporting(Test t) {
-        return '-o' + ((dropped(t) + color(t) + exceptions(t) + durations) as List).unique().sort().join('')
+    private String reporting(Test t) {
+        return '-o' + ((dropped(t) + color() + exceptions(t) + durations) as List).unique().sort().join('')
     }
 
     private static Pattern maybeTest = ~/Spec|Test|Suite/
 
-    private static Iterable<String> getArgs(Test t) {
+    private Iterable<String> getArgs(Test t) {
         List<String> args = new ArrayList<String>()
         // this represents similar behaviour to the existing JUnit test action
         if (t.testLogging.events) {
@@ -172,28 +186,22 @@ class ScalaTestAction implements Action<Test> {
             dest.mkdirs()
             args.add(dest.getAbsolutePath())
         }
-        def tags = t.extensions.findByName(TAGS) as PatternSet
-        if (tags) {
-            tags.includes.each {
-                args.add('-n')
-                args.add(it)
-            }
-            tags.excludes.each {
-                args.add('-l')
-                args.add(it)
-            }
+        tags.includes.each {
+            args.add('-n')
+            args.add(it)
         }
-        def suites = t.extensions.findByName(SUITES) as List<String>
-        suites?.toSet()?.each {
+        tags.excludes.each {
+            args.add('-l')
+            args.add(it)
+        }
+        suites.toSet().each {
             args.add('-s')
             args.add(it)
         }
-        def config = t.extensions.findByName(CONFIG) as Map<String, ?>
-        config?.entrySet()?.each { entry ->
+        config.entrySet().each { entry ->
             args.add("-D${entry.key}=${entry.value}")
         }
-        def reporters = t.extensions.findByName(REPORTERS) as List<String>
-        reporters?.toSet()?.each {
+        reporters.toSet().each {
             args.add('-C')
             args.add(it)
         }
