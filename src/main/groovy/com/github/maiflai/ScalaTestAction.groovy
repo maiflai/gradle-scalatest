@@ -22,25 +22,22 @@ import java.util.regex.Pattern
  */
 class ScalaTestAction implements Action<Test> {
 
-    static String TAGS = 'tags'
-    static String SUITES = '_suites'
-    static String CONFIG = '_config'
-    static String REPORTERS = '_reporters'
-
     private Map<String, ?> config
     private List<String> suites
     private List<String> reporters 
     private PatternSet tags
+    private List<Float> spanScaleFactor
     private ExecOperations execOperations
     private ConsoleOutput consoleOutput
 
-    ScalaTestAction(ExecOperations execOperations, Test test, Map<String, ?> config, List<String> suites, PatternSet tags, List<String> reporters) {
+    ScalaTestAction(ExecOperations execOperations, Test test, Map<String, ?> config, List<String> suites, PatternSet tags, List<String> reporters, List<Float> spanScaleFactor) {
         this.execOperations = execOperations
         this.consoleOutput = test.getProject().getGradle().getStartParameter().getConsoleOutput()
         this.config = config
         this.suites = suites
         this.tags = tags
         this.reporters = reporters
+        this.spanScaleFactor = spanScaleFactor
     }
 
     @Override
@@ -203,6 +200,10 @@ class ScalaTestAction implements Action<Test> {
         reporters.toSet().each {
             args.add('-C')
             args.add(it)
+        }
+        spanScaleFactor.toSet()?.each {
+            args.add('-F')
+            args.add(it.toString())
         }
         assert args.every { it.length() > 0 }
         return args

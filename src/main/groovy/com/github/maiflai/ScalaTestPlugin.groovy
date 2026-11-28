@@ -69,24 +69,23 @@ class ScalaTestPlugin implements Plugin<Project> {
         test.maxParallelForks = Runtime.runtime.availableProcessors()
         test.testLogging.exceptionFormat = TestExceptionFormat.SHORT
         PatternSet tags = new PatternSet()
-        test.extensions.add(ScalaTestAction.TAGS, tags)
         List<String> suites = []
-        test.extensions.add(ScalaTestAction.SUITES, suites)
         test.extensions.add("suite", { String name -> suites.add(name) })
         test.extensions.add("suites", { String... name -> suites.addAll(name) })
         Map<String, ?> config = [:]
-        test.extensions.add(ScalaTestAction.CONFIG, config)
         test.extensions.add("config", { String name, value -> config.put(name, value) })
         test.extensions.add("configMap", { Map<String, ?> c -> config.putAll(c) })
         List<String> reporters = []
-        test.extensions.add(ScalaTestAction.REPORTERS, reporters)
         test.extensions.add("reporter", { String name -> reporters.add(name) })
         test.extensions.add("reporters", { String... name -> reporters.addAll(name) })
+        List<Float> spanScaleFactor = []
+        test.extensions.add("spanScaleFactor", { Float factor -> spanScaleFactor.add(factor) })
+
         test.testLogging.events = TestLogEvent.values() as Set
         //noinspection GroovyAssignabilityCheck
         test.actions = [
                 new JacocoTestAction(test.extensions.findByName('jacoco')),
-                new ScalaTestAction(execOperations, test, config, suites, tags, reporters)
+                new ScalaTestAction(execOperations, test, config, suites, tags, reporters, spanScaleFactor)
         ]
     }
 
