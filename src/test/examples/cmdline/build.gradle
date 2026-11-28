@@ -22,4 +22,5 @@ dependencies {
 
 test {
     reporter 'MyReporter'
+    spanScaleFactor 0.9
 }
