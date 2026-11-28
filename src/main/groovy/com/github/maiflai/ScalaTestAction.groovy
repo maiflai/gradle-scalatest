@@ -22,12 +22,6 @@ import java.util.regex.Pattern
  */
 class ScalaTestAction implements Action<Test> {
 
-    static String TAGS = 'tags'
-    static String SUITES = '_suites'
-    static String CONFIG = '_config'
-    static String REPORTERS = '_reporters'
-    static String SPAN_SCALE_FACTOR = '_spanScaleFactor'
-
     private Map<String, ?> config
     private List<String> suites
     private List<String> reporters 
