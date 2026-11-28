@@ -1,18 +1,9 @@
-buildscript {
-    repositories {
-        maven {
-            url = "https://plugins.gradle.org/m2/"
-        }
-    }
-    dependencies {
-        classpath "com.gradle.publish:plugin-publish-plugin:1.3.1"
-    }
+plugins {
+    id 'java-gradle-plugin'
+    id "com.gradle.plugin-publish" version "2.2.1"
+    id 'org.jreleaser' version '1.27.0'
+    id 'groovy'
 }
-
-apply plugin: 'com.gradle.plugin-publish'
-apply plugin: 'maven-publish'
-apply plugin: 'signing'
-apply plugin: 'groovy'
 
 group = 'com.github.maiflai'
 description = 'gradle-scalatest is a Gradle plugin for executing scalatest tests'
@@ -60,16 +51,6 @@ if (project.version == 'unspecified') {
 
 tasks.register('showVersion') { doLast { println(project.version) } }
 
-
-
-def propOrDefault(String property) {
-    if (project.hasProperty(property)) {
-        return project.getProperty(property)
-    } else {
-        return ''
-    }
-}
-
 gradlePlugin {
     website = project.websiteUrl
     vcsUrl = project.sourceUrl
@@ -86,14 +67,32 @@ gradlePlugin {
     }
 }
 
+jreleaser {
+    signing {
+        pgp {
+            mode='COMMAND'
+            active = 'ALWAYS'
+            armored = true
+        }
+    }
+    deploy {
+        maven {
+            mavenCentral {
+                sonatype {
+                    active = 'ALWAYS'
+                    url = 'https://central.sonatype.com/api/v1/publisher'
+                    stagingRepository('build/staging-deploy')
+                }
+            }
+        }
+    }
+}
+
 publishing {
     repositories {
         maven {
-            url = "https://oss.sonatype.org/service/local/staging/deploy/maven2/"
-            credentials(PasswordCredentials) {
-                username = propOrDefault('sonatypeUsername')
-                password = propOrDefault('sonatypePassword')
-            }
+            name = 'staging'
+            url = layout.buildDirectory.dir('staging-deploy')
         }
     }
     publications {
@@ -125,8 +124,3 @@ publishing {
         }
     }
 }
-
-signing {
-    sign publishing.publications.mavenJava
-}
-project.tasks.publishMavenJavaPublicationToMavenRepository.inputs.files(project.tasks.signMavenJavaPublication)
