@@ -22,6 +22,8 @@ import java.util.regex.Pattern
  */
 class ScalaTestAction implements Action<Test> {
 
+    static String TAGS = 'tags'
+
     private Map<String, ?> config
     private List<String> suites
     private List<String> reporters 

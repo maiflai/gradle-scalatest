@@ -69,6 +69,7 @@ class ScalaTestPlugin implements Plugin<Project> {
         test.maxParallelForks = Runtime.runtime.availableProcessors()
         test.testLogging.exceptionFormat = TestExceptionFormat.SHORT
         PatternSet tags = new PatternSet()
+        test.extensions.add(ScalaTestAction.TAGS, tags)
         List<String> suites = []
         test.extensions.add("suite", { String name -> suites.add(name) })
         test.extensions.add("suites", { String... name -> suites.addAll(name) })
