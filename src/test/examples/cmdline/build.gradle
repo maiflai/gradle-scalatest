@@ -22,5 +22,8 @@ dependencies {
 
 test {
     reporter 'MyReporter'
+    tags {
+        exclude 'org.scalatest.tags.Slow'
+    }
     spanScaleFactor 0.9
 }
